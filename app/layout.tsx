@@ -81,7 +81,10 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className={`${geist.variable} ${geistMono.variable} bg-background`}>
+    <html
+      lang="en"
+      className={`${geist.variable} ${geistMono.variable} bg-background scroll-smooth motion-reduce:scroll-auto`}
+    >
       <body className="font-sans antialiased">
         {children}
         <Analytics />

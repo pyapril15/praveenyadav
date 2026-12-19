@@ -36,8 +36,8 @@ export const siteConfig = {
   },
   navigation: [
     { label: "About", href: "/#about" },
-    { label: "Work", href: "/portfolio" },
-    { label: "Blog", href: "/blog" },
+    { label: "Work", href: "/#work" },
+    { label: "Blog", href: "/#blog" },
     { label: "Contact", href: "/#contact" },
   ],
   marqueeItems: [

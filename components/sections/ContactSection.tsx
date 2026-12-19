@@ -87,7 +87,7 @@ export function ContactSection({ profile }: ContactSectionProps) {
   return (
     <section
       id="contact"
-      className="section contact-section"
+      className="section contact-section scroll-mt-20"
       aria-labelledby="contact-heading"
     >
       <div className="container">

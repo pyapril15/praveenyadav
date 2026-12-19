@@ -9,7 +9,7 @@ interface FeaturedWorkSectionProps {
 
 export function FeaturedWorkSection({ projects }: FeaturedWorkSectionProps) {
   return (
-    <section id="work" className="section" aria-labelledby="featured-work-heading">
+    <section id="work" className="section scroll-mt-20" aria-labelledby="featured-work-heading">
       <div className="container">
         <div className="section-header animate-on-scroll">
           <h2 id="featured-work-heading" className="section-title">

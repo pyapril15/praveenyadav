@@ -31,7 +31,7 @@ export function HeroSection({ profile }: HeroSectionProps) {
 
   return (
     <>
-      <section id="about" className="hero" aria-labelledby="hero-heading">
+      <section id="about" className="hero scroll-mt-20" aria-labelledby="hero-heading">
         <div className="container">
           <div className="hero-content-wrapper">
             <div className="hero-image-container">

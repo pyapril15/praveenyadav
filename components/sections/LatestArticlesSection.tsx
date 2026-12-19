@@ -29,7 +29,7 @@ export function LatestArticlesSection({ posts }: LatestArticlesSectionProps) {
   return (
     <section
       id="blog"
-      className="section blog-section"
+      className="section blog-section scroll-mt-20"
       aria-labelledby="latest-articles-heading"
     >
       <div className="container">
