@@ -1,32 +1,77 @@
-import type React from "react"
-import type { Metadata } from "next"
-import { Geist, Geist_Mono } from "next/font/google"
+import { siteConfig } from "@/config/site"
 import { Analytics } from "@vercel/analytics/next"
+import type { Metadata, Viewport } from "next"
+import { Geist, Geist_Mono } from "next/font/google"
+import type React from "react"
 import "./globals.css"
 
-const _geist = Geist({ subsets: ["latin"] })
-const _geistMono = Geist_Mono({ subsets: ["latin"] })
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist" })
+const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" })
+
+export const viewport: Viewport = {
+  themeColor: siteConfig.seo.themeColor,
+}
 
 export const metadata: Metadata = {
-  title: "Praveen Yadav | Full Stack Developer",
-  description: "Portfolio of Praveen Yadav, a full stack developer and MCA student building web interfaces, mobile apps, and Python tools.",
-  generator: "v0.app",
+  metadataBase: new URL(siteConfig.url),
+  title: {
+    default: siteConfig.seo.title,
+    template: siteConfig.seo.titleTemplate,
+  },
+  description: siteConfig.seo.description,
+  keywords: [...siteConfig.seo.keywords],
+  authors: [{ name: siteConfig.name, url: siteConfig.url }],
+  creator: siteConfig.name,
+  publisher: siteConfig.name,
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+  manifest: siteConfig.icons.manifest,
   icons: {
     icon: [
+      { url: siteConfig.icons.ico, sizes: "any" },
+      { url: siteConfig.icons.svg, type: "image/svg+xml" },
+      { url: siteConfig.icons.png96, sizes: "96x96", type: "image/png" },
+    ],
+    apple: [
+      { url: siteConfig.icons.apple, sizes: "180x180", type: "image/png" },
+    ],
+  },
+  appleWebApp: {
+    title: siteConfig.name,
+  },
+  openGraph: {
+    type: "website",
+    locale: siteConfig.seo.locale,
+    url: siteConfig.url,
+    siteName: siteConfig.name,
+    title: siteConfig.seo.title,
+    description: siteConfig.seo.description,
+    images: [
       {
-        url: "/icon-light-32x32.png",
-        media: "(prefers-color-scheme: light)",
-      },
-      {
-        url: "/icon-dark-32x32.png",
-        media: "(prefers-color-scheme: dark)",
-      },
-      {
-        url: "/icon.svg",
-        type: "image/svg+xml",
+        url: siteConfig.images.og,
+        width: siteConfig.images.ogWidth,
+        height: siteConfig.images.ogHeight,
+        alt: siteConfig.seo.title,
       },
     ],
-    apple: "/apple-icon.png",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: siteConfig.seo.title,
+    description: siteConfig.seo.description,
+    images: [siteConfig.images.og],
   },
 }
 
@@ -36,8 +81,8 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className="bg-background">
-      <body className={`font-sans antialiased`}>
+    <html lang="en" className={`${geist.variable} ${geistMono.variable} bg-background`}>
+      <body className="font-sans antialiased">
         {children}
         <Analytics />
       </body>
