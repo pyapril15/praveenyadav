@@ -1,31 +1,18 @@
-import { siteConfig } from "@/config/site"
-import type { MetadataRoute } from "next"
+import { siteConfig } from "@/config/site";
+import type { MetadataRoute } from "next";
 
 /**
- * Generates the XML sitemap for the public routes of praveenyadav.in.
- * Update this list when new top-level pages launch or move to dedicated subdomains.
+ * Generates the XML sitemap for the primary canonical URL of praveenyadav.in.
+ * Placeholder routes (/portfolio, /blog) are excluded until their dedicated
+ * subdomains launch, each with its own sitemap.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date()
-
   return [
     {
       url: siteConfig.url,
-      lastModified,
+      lastModified: new Date(),
       changeFrequency: "weekly",
       priority: 1,
     },
-    {
-      url: `${siteConfig.url}/portfolio`,
-      lastModified,
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${siteConfig.url}/blog`,
-      lastModified,
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-  ]
+  ];
 }
