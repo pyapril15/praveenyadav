@@ -13,6 +13,7 @@ interface GoogleIdentityAccounts {
   id: {
     initialize: (config: {
       client_id: string
+      nonce: string
       callback: (response: GoogleCredentialResponse) => void
       cancel_on_tap_outside?: boolean
       context?: "signin" | "signup" | "use"
@@ -32,6 +33,28 @@ declare global {
 }
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim()
+
+/**
+ * Generates a cryptographically random raw nonce and its lowercase SHA-256 hex
+ * digest so Supabase `signInWithIdToken` passes strict nonce verification.
+ */
+async function generateNoncePair(): Promise<{
+  rawNonce: string
+  hashedNonce: string
+}> {
+  const randomBytes = new Uint8Array(32)
+  crypto.getRandomValues(randomBytes)
+  const rawNonce = btoa(String.fromCharCode(...randomBytes))
+
+  const encodedNonce = new TextEncoder().encode(rawNonce)
+  const hashBuffer = await crypto.subtle.digest("SHA-256", encodedNonce)
+  const hashBytes = Array.from(new Uint8Array(hashBuffer))
+  const hashedNonce = hashBytes
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("")
+
+  return { rawNonce, hashedNonce }
+}
 
 /**
  * Renders Google One Tap for logged-out visitors on the public root site.
@@ -60,10 +83,12 @@ export function GoogleOneTap() {
 
     if (user) return
 
+    const { rawNonce, hashedNonce } = await generateNoncePair()
     initializedRef.current = true
 
     window.google.accounts.id.initialize({
       client_id: GOOGLE_CLIENT_ID,
+      nonce: hashedNonce,
       context: "signin",
       cancel_on_tap_outside: true,
       itp_support: true,
@@ -74,10 +99,11 @@ export function GoogleOneTap() {
           const { data, error } = await supabase.auth.signInWithIdToken({
             provider: "google",
             token: response.credential,
+            nonce: rawNonce,
           })
 
           if (error || !data.user) {
-            console.error("Google One Tap sign-in failed:", error?.message)
+            console.error("Google One Tap error:", error)
             return
           }
 
@@ -86,7 +112,7 @@ export function GoogleOneTap() {
 
           router.refresh()
         } catch (error) {
-          console.error("Unexpected Google One Tap error:", error)
+          console.error("Google One Tap error:", error)
         }
       },
     })
