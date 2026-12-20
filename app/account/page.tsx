@@ -49,13 +49,21 @@ export default async function AccountPage() {
     is_verified: true,
   }
 
+  const initialHasPassword = Boolean(
+    user.identities?.some((identity) => identity.provider === "email") ||
+      user.user_metadata?.has_password === true
+  )
+
   return (
     <>
       <Navbar currentUser={resolvedProfile} />
       <main>
         <section className="auth-section" aria-labelledby="account-heading">
           <div className="container">
-            <AccountPanel profile={resolvedProfile} />
+            <AccountPanel
+              profile={resolvedProfile}
+              initialHasPassword={initialHasPassword}
+            />
           </div>
         </section>
       </main>

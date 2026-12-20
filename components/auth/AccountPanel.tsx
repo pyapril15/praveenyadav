@@ -16,11 +16,13 @@ import {
 import { siteConfig } from "@/config/site"
 import { createClient } from "@/lib/supabase/client"
 import type { UserProfile } from "@/types/database"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { type FormEvent, useState } from "react"
+import { type FormEvent, useEffect, useState } from "react"
 
 interface AccountPanelProps {
   profile: UserProfile
+  initialHasPassword: boolean
 }
 
 interface BannerState {
@@ -30,10 +32,10 @@ interface BannerState {
 
 /**
  * Verified client account panel organized into Profile Details, Password &
- * Security (allowing Google users to add an email/password login), and Active
- * Session controls (single-device and global sign-out).
+ * Security (requiring current password verification once a password exists),
+ * and Active Session controls (single-device and global sign-out).
  */
-export function AccountPanel({ profile }: AccountPanelProps) {
+export function AccountPanel({ profile, initialHasPassword }: AccountPanelProps) {
   const router = useRouter()
 
   // Profile state
@@ -43,8 +45,11 @@ export function AccountPanel({ profile }: AccountPanelProps) {
   const [profileStatus, setProfileStatus] = useState<BannerState | null>(null)
 
   // Password state
+  const [hasPassword, setHasPassword] = useState(initialHasPassword)
+  const [currentPassword, setCurrentPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
   const [showNewPassword, setShowNewPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [savingPassword, setSavingPassword] = useState(false)
@@ -53,6 +58,10 @@ export function AccountPanel({ profile }: AccountPanelProps) {
   // Session state
   const [signOutScope, setSignOutScope] = useState<"local" | "global" | null>(null)
   const [sessionStatus, setSessionStatus] = useState<BannerState | null>(null)
+
+  useEffect(() => {
+    setHasPassword(initialHasPassword)
+  }, [initialHasPassword])
 
   const displayName = fullName.trim() || profile.full_name || profile.email
   const isGoogleProvider = profile.provider?.toLowerCase() === "google"
@@ -104,6 +113,14 @@ export function AccountPanel({ profile }: AccountPanelProps) {
     event.preventDefault()
     if (savingPassword) return
 
+    if (hasPassword && !currentPassword) {
+      setPasswordStatus({
+        type: "error",
+        message: "Please enter your current password.",
+      })
+      return
+    }
+
     if (newPassword.length < 8) {
       setPasswordStatus({
         type: "error",
@@ -122,7 +139,26 @@ export function AccountPanel({ profile }: AccountPanelProps) {
 
     try {
       const supabase = createClient()
-      const { error } = await supabase.auth.updateUser({ password: newPassword })
+
+      if (hasPassword) {
+        const { error: verifyError } = await supabase.auth.signInWithPassword({
+          email: profile.email,
+          password: currentPassword,
+        })
+
+        if (verifyError) {
+          setPasswordStatus({
+            type: "error",
+            message: "Current password is incorrect.",
+          })
+          return
+        }
+      }
+
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword,
+        data: { has_password: true },
+      })
 
       if (error) {
         setPasswordStatus({
@@ -132,8 +168,12 @@ export function AccountPanel({ profile }: AccountPanelProps) {
         return
       }
 
+      const wasFirstTimeSet = !hasPassword
+      setHasPassword(true)
+      setCurrentPassword("")
       setNewPassword("")
       setConfirmPassword("")
+      setShowCurrentPassword(false)
       setShowNewPassword(false)
       setShowConfirmPassword(false)
 
@@ -142,16 +182,17 @@ export function AccountPanel({ profile }: AccountPanelProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          event: isGoogleProvider ? "password_set" : "password_updated",
+          event: wasFirstTimeSet ? "password_set" : "password_updated",
         }),
       }).catch(() => undefined)
 
       setPasswordStatus({
         type: "success",
-        message: isGoogleProvider
+        message: wasFirstTimeSet
           ? "Password saved! You can now sign in with email and password too."
-          : "Password updated successfully.",
+          : "Password changed successfully.",
       })
+      router.refresh()
     } catch {
       setPasswordStatus({
         type: "error",
@@ -326,10 +367,53 @@ export function AccountPanel({ profile }: AccountPanelProps) {
           </h2>
         </div>
         <p className="account-section-desc">
-          Set a password so you can also sign in with email &amp; password.
+          {hasPassword ? (
+            <>
+              Update your password. Forgot it? Use{" "}
+              <Link href="/forgot-password" className="auth-link">
+                Forgot password
+              </Link>
+              .
+            </>
+          ) : (
+            "Set a password so you can also sign in with email & password."
+          )}
         </p>
 
         <form className="account-form" onSubmit={handlePasswordUpdate}>
+          {hasPassword && (
+            <div className="form-field">
+              <label htmlFor="account-current-password">Current Password</label>
+              <div className="password-field">
+                <input
+                  type={showCurrentPassword ? "text" : "password"}
+                  id="account-current-password"
+                  name="current_password"
+                  value={currentPassword}
+                  onChange={(event) => {
+                    setCurrentPassword(event.target.value)
+                    if (passwordStatus) setPasswordStatus(null)
+                  }}
+                  placeholder="Enter your current password"
+                  autoComplete="current-password"
+                  disabled={savingPassword}
+                  required
+                />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  onClick={() => setShowCurrentPassword((visible) => !visible)}
+                  aria-label={
+                    showCurrentPassword ? "Hide current password" : "Show current password"
+                  }
+                  disabled={savingPassword}
+                >
+                  {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="form-row">
             <div className="form-field">
               <label htmlFor="account-new-password">New Password</label>
@@ -417,12 +501,12 @@ export function AccountPanel({ profile }: AccountPanelProps) {
               {savingPassword ? (
                 <span className="btn-inline">
                   <Loader2 size={16} className="spin" aria-hidden="true" />
-                  <span>Updating...</span>
+                  <span>{hasPassword ? "Changing..." : "Setting..."}</span>
                 </span>
-              ) : isGoogleProvider ? (
-                "Set Password"
+              ) : hasPassword ? (
+                "Change Password"
               ) : (
-                "Update Password"
+                "Set Password"
               )}
             </button>
           </div>

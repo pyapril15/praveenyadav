@@ -44,7 +44,10 @@ export function ResetPasswordForm() {
 
     try {
       const supabase = createClient()
-      const { error } = await supabase.auth.updateUser({ password })
+      const { error } = await supabase.auth.updateUser({
+        password,
+        data: { has_password: true },
+      })
 
       if (error) {
         setErrorMessage(
