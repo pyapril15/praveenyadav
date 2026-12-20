@@ -2,9 +2,8 @@ import { siteConfig } from "@/config/site"
 import type { MetadataRoute } from "next"
 
 /**
- * Generates the XML sitemap for public canonical routes of praveenyadav.in.
- * Private auth and API routes (`/account`, `/login`, `/register`, `/api/*`)
- * are intentionally excluded.
+ * Generates the XML sitemap containing only public canonical routes
+ * (`/`, `/privacy`, `/terms`). Auth, account, and API routes are excluded.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date()
@@ -15,18 +14,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified,
       changeFrequency: "weekly",
       priority: 1,
-    },
-    {
-      url: `${siteConfig.url}/portfolio`,
-      lastModified,
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${siteConfig.url}/blog`,
-      lastModified,
-      changeFrequency: "weekly",
-      priority: 0.8,
     },
     {
       url: `${siteConfig.url}/privacy`,
