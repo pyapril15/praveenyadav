@@ -29,6 +29,7 @@ export const siteConfig = {
   subdomains: {
     portfolio: "https://portfolio.praveenyadav.in",
     blog: "https://blog.praveenyadav.in",
+    admin: "https://admin.praveenyadav.in",
   },
   social: {
     github: "https://github.com/pyapril15",

@@ -10,22 +10,24 @@ import { ScrollReveal } from "@/components/ui/ScrollReveal"
 import { getFeaturedPosts } from "@/lib/queries/posts"
 import { getSiteProfile } from "@/lib/queries/profile"
 import { getFeaturedProjects } from "@/lib/queries/projects"
-import { createClient } from "@/utils/supabase/server"
-import { cookies } from "next/headers"
+import { getVerifiedNavProfile } from "@/lib/supabase/profile"
+import { createClient } from "@/lib/supabase/server"
 
 export const dynamic = "force-dynamic"
 
 /**
  * Server-rendered homepage for praveenyadav.in. Loads cached public profile,
- * featured projects, and featured articles from Supabase in parallel.
+ * featured projects, and featured articles from Supabase in parallel, plus
+ * optional verified user state for the Navbar.
  */
 export default async function HomePage() {
-  const supabase = createClient(await cookies())
+  const supabase = await createClient()
 
-  const [profile, projects, posts] = await Promise.all([
+  const [profile, projects, posts, currentUser] = await Promise.all([
     getSiteProfile(supabase),
     getFeaturedProjects(supabase),
     getFeaturedPosts(supabase),
+    getVerifiedNavProfile(),
   ])
 
   const brandName = profile.full_name.toUpperCase()
@@ -37,6 +39,7 @@ export default async function HomePage() {
         brandName={brandName}
         linkedinUrl={profile.linkedin_url}
         githubUrl={profile.github_url}
+        currentUser={currentUser}
       />
       <main>
         <HeroSection profile={profile} />

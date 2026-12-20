@@ -30,9 +30,22 @@ export interface Post {
   published_at: string | null
 }
 
+export type UserRole = "admin" | "client" | (string & {})
+
+export interface UserProfile {
+  id: string
+  email: string
+  full_name: string | null
+  avatar_url: string | null
+  role: UserRole
+  provider: string | null
+  is_verified: boolean
+}
+
 export interface NewsletterPayload {
   email: string
   source_app: string
+  user_id?: string
 }
 
 export interface ContactPayload {
@@ -41,6 +54,7 @@ export interface ContactPayload {
   subject: string
   message: string
   source_app: string
+  user_id?: string
 }
 
 export type ValidationResult<T> =

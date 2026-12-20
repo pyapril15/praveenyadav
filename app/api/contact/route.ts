@@ -1,14 +1,13 @@
 import { checkRateLimit, contactRateLimit } from "@/lib/ratelimit"
+import { createClient } from "@/lib/supabase/server"
 import { validateContactPayload } from "@/lib/validators"
 import type { ContactPayload } from "@/types/database"
-import { createClient } from "@/utils/supabase/server"
-import { cookies } from "next/headers"
 import { NextResponse } from "next/server"
 
 /**
  * Handles `POST /api/contact` messages.
- * Rate-limits per IP via Upstash Redis, validates all required fields, and
- * persists submissions into `contact_messages` without leaking internal errors.
+ * Rate-limits per IP via Upstash Redis, validates all required fields, attaches
+ * `user_id` strictly server-side when signed in, and persists into `contact_messages`.
  */
 export async function POST(request: Request) {
   const rateLimitResult = await checkRateLimit(contactRateLimit, request)
@@ -32,10 +31,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: validation.error }, { status: 400 })
   }
 
-  const payload: ContactPayload = validation.data
-
   try {
-    const supabase = createClient(await cookies())
+    const supabase = await createClient()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    const payload: ContactPayload = {
+      ...validation.data,
+      ...(user?.id ? { user_id: user.id } : {}),
+    }
+
     const { error } = await supabase.from("contact_messages").insert([payload])
 
     if (error) {

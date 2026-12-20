@@ -1,7 +1,10 @@
 import { Footer } from "@/components/layout/Footer"
 import { Navbar } from "@/components/layout/Navbar"
 import { UnderDevelopment } from "@/components/ui/UnderDevelopment"
+import { getVerifiedNavProfile } from "@/lib/supabase/profile"
 import type { Metadata } from "next"
+
+export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
   title: "Blog",
@@ -12,10 +15,12 @@ export const metadata: Metadata = {
   },
 }
 
-export default function BlogPage() {
+export default async function BlogPage() {
+  const currentUser = await getVerifiedNavProfile()
+
   return (
     <>
-      <Navbar />
+      <Navbar currentUser={currentUser} />
       <main>
         <UnderDevelopment
           section="Blog"

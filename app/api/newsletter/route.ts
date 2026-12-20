@@ -1,14 +1,13 @@
 import { checkRateLimit, newsletterRateLimit } from "@/lib/ratelimit"
+import { createClient } from "@/lib/supabase/server"
 import { validateNewsletterPayload } from "@/lib/validators"
 import type { NewsletterPayload } from "@/types/database"
-import { createClient } from "@/utils/supabase/server"
-import { cookies } from "next/headers"
 import { NextResponse } from "next/server"
 
 /**
  * Handles `POST /api/newsletter` subscriptions.
- * Rate-limits per IP via Upstash Redis, validates the email address, and inserts
- * into `newsletter_subscribers` while treating duplicate entries gracefully.
+ * Rate-limits per IP via Upstash Redis, validates the email address, attaches
+ * `user_id` strictly server-side when signed in, and treats duplicates gracefully.
  */
 export async function POST(request: Request) {
   const rateLimitResult = await checkRateLimit(newsletterRateLimit, request)
@@ -32,10 +31,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: validation.error }, { status: 400 })
   }
 
-  const payload: NewsletterPayload = validation.data
-
   try {
-    const supabase = createClient(await cookies())
+    const supabase = await createClient()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    const payload: NewsletterPayload = {
+      ...validation.data,
+      ...(user?.id ? { user_id: user.id } : {}),
+    }
+
     const { error } = await supabase.from("newsletter_subscribers").insert([payload])
 
     if (error) {

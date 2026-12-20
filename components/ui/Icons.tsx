@@ -1,17 +1,25 @@
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  BadgeCheck,
+  CheckCircle2,
+  ChevronDown,
   Clock,
   Construction,
   ExternalLink,
   Github,
   Image as ImageIcon,
   Linkedin,
+  Loader2,
+  LogOut,
   Mail,
   MapPin,
   Menu,
   RotateCcw,
+  ShieldCheck,
+  User,
   X,
 } from "lucide-react"
 
@@ -38,14 +46,22 @@ export function MapPinIcon({ size = 16, className, strokeWidth = 1.8 }: IconProp
 }
 
 export {
+  AlertCircle,
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  BadgeCheck,
+  CheckCircle2,
+  ChevronDown,
   Clock,
   Construction,
   ExternalLink,
   ImageIcon,
+  Loader2,
+  LogOut,
   Menu,
   RotateCcw,
+  ShieldCheck,
+  User,
   X,
 }

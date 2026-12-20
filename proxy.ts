@@ -2,10 +2,12 @@ import { createClient } from "@/utils/supabase/middleware"
 import { type NextRequest, NextResponse } from "next/server"
 
 const BLOCKED_PATH_PREFIXES = ["/.env", "/.git", "/.next/server", "/wp-admin", "/wp-login"]
+const PROTECTED_PATH_PREFIXES = ["/account"]
 
 /**
- * Refreshes Supabase session cookies on page requests and rejects direct probes
- * against sensitive or internal paths without blocking public routes.
+ * Refreshes Supabase session cookies, enforces verified authentication on
+ * protected client routes (`/account`), and rejects direct probes against
+ * sensitive paths without blocking any public routes.
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -15,12 +17,36 @@ export async function proxy(request: NextRequest) {
     return new NextResponse("Not Found", { status: 404 })
   }
 
+  const isProtectedRoute = PROTECTED_PATH_PREFIXES.some(
+    (prefix) => normalizedPath === prefix || normalizedPath.startsWith(`${prefix}/`)
+  )
+
   try {
     const { supabase, response } = createClient(request)
-    await supabase.auth.getUser()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    if (isProtectedRoute) {
+      if (!user) {
+        const loginUrl = new URL("/login", request.url)
+        loginUrl.searchParams.set("next", pathname)
+        return NextResponse.redirect(loginUrl)
+      }
+
+      if (!user.email_confirmed_at) {
+        const unverifiedUrl = new URL("/login", request.url)
+        unverifiedUrl.searchParams.set("error", "unverified")
+        return NextResponse.redirect(unverifiedUrl)
+      }
+    }
+
     return response
   } catch (error) {
     console.error("Proxy Supabase session check failed:", error)
+    if (isProtectedRoute) {
+      return NextResponse.redirect(new URL("/login", request.url))
+    }
     return NextResponse.next()
   }
 }
