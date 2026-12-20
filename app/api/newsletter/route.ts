@@ -38,7 +38,8 @@ export async function POST(request: Request) {
     } = await supabase.auth.getUser()
 
     const payload: NewsletterPayload = {
-      ...validation.data,
+      email: validation.data.email,
+      source_app: "root",
       ...(user?.id ? { user_id: user.id } : {}),
     }
 

@@ -12,8 +12,20 @@ import { getSiteProfile } from "@/lib/queries/profile"
 import { getFeaturedProjects } from "@/lib/queries/projects"
 import { getVerifiedNavProfile } from "@/lib/supabase/profile"
 import { createClient } from "@/lib/supabase/server"
+import { siteConfig } from "@/config/site"
+import type { Metadata } from "next"
 
 export const dynamic = "force-dynamic"
+
+export const metadata: Metadata = {
+  title: {
+    absolute: siteConfig.seo.title,
+  },
+  description: siteConfig.seo.description,
+  alternates: {
+    canonical: "/",
+  },
+}
 
 /**
  * Server-rendered homepage for praveenyadav.in. Loads cached public profile,

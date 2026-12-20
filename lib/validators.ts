@@ -3,29 +3,56 @@ import type {
   NewsletterPayload,
   ValidationResult,
 } from "@/types/database"
+import { z } from "zod"
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const MAX_EMAIL_LENGTH = 254
-const MAX_SOURCE_APP_LENGTH = 64
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, "Please enter a valid email address.")
+  .max(254, "Please enter a valid email address.")
+  .email("Please enter a valid email address.")
 
-function sanitizeSourceApp(value: unknown): string {
-  if (typeof value === "string" && value.trim()) {
-    return value.trim().slice(0, MAX_SOURCE_APP_LENGTH)
-  }
-  return "root"
-}
+export const newsletterSchema = z.object({
+  email: emailSchema,
+  source_app: z
+    .string()
+    .trim()
+    .max(64)
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : "root")),
+})
+
+export const contactSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Please fill in your name, email, subject, and message.")
+    .max(120, "Name must be 120 characters or fewer."),
+  email: emailSchema,
+  subject: z
+    .string()
+    .trim()
+    .min(1, "Please fill in your name, email, subject, and message.")
+    .max(200, "Subject must be 200 characters or fewer."),
+  message: z
+    .string()
+    .trim()
+    .min(1, "Please fill in your name, email, subject, and message.")
+    .max(5000, "Message must be 5,000 characters or fewer."),
+  source_app: z
+    .string()
+    .trim()
+    .max(64)
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : "root")),
+})
 
 /**
- * Checks that an email string matches a basic valid format and fits standard
- * RFC length limits after trimming and lowercasing.
+ * Validates an email address using the shared Zod email schema.
  */
 export function isValidEmail(email: string): boolean {
-  const normalizedEmail = email.trim().toLowerCase()
-  return (
-    normalizedEmail.length > 0 &&
-    normalizedEmail.length <= MAX_EMAIL_LENGTH &&
-    EMAIL_REGEX.test(normalizedEmail)
-  )
+  return emailSchema.safeParse(email).success
 }
 
 /**
@@ -35,19 +62,14 @@ export function isValidEmail(email: string): boolean {
 export function validateNewsletterPayload(
   input: unknown
 ): ValidationResult<NewsletterPayload> {
-  const record =
-    typeof input === "object" && input !== null
-      ? (input as Record<string, unknown>)
-      : {}
-
-  const email = typeof record.email === "string" ? record.email.trim().toLowerCase() : ""
-  const source_app = sanitizeSourceApp(record.source_app)
-
-  if (!isValidEmail(email)) {
-    return { ok: false, error: "Please enter a valid email address." }
+  const result = newsletterSchema.safeParse(input)
+  if (!result.success) {
+    return {
+      ok: false,
+      error: result.error.issues[0]?.message || "Please enter a valid email address.",
+    }
   }
-
-  return { ok: true, data: { email, source_app } }
+  return { ok: true, data: result.data }
 }
 
 /**
@@ -57,30 +79,14 @@ export function validateNewsletterPayload(
 export function validateContactPayload(
   input: unknown
 ): ValidationResult<ContactPayload> {
-  const record =
-    typeof input === "object" && input !== null
-      ? (input as Record<string, unknown>)
-      : {}
-
-  const name = typeof record.name === "string" ? record.name.trim() : ""
-  const email = typeof record.email === "string" ? record.email.trim().toLowerCase() : ""
-  const subject = typeof record.subject === "string" ? record.subject.trim() : ""
-  const message = typeof record.message === "string" ? record.message.trim() : ""
-  const source_app = sanitizeSourceApp(record.source_app)
-
-  if (!name || !email || !subject || !message) {
+  const result = contactSchema.safeParse(input)
+  if (!result.success) {
     return {
       ok: false,
-      error: "Please fill in your name, email, subject, and message.",
+      error:
+        result.error.issues[0]?.message ||
+        "Please fill in your name, email, subject, and message.",
     }
   }
-
-  if (!isValidEmail(email)) {
-    return { ok: false, error: "Please enter a valid email address." }
-  }
-
-  return {
-    ok: true,
-    data: { name, email, subject, message, source_app },
-  }
+  return { ok: true, data: result.data }
 }

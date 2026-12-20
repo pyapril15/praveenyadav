@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic"
 export const metadata: Metadata = {
   title: "Create Account",
   description: "Register a verified account on praveenyadav.in.",
+  alternates: { canonical: "/register" },
   robots: { index: false, follow: false },
 }
 

@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic"
 export const metadata: Metadata = {
   title: "Login",
   description: "Sign in to your Praveen Yadav account.",
+  alternates: { canonical: "/login" },
   robots: { index: false, follow: false },
 }
 

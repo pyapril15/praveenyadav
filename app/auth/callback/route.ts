@@ -2,6 +2,12 @@ import { getSafeNextPath } from "@/lib/auth/redirects"
 import { createClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
+function redirectWithNoIndex(url: string) {
+  const response = NextResponse.redirect(url)
+  response.headers.set("X-Robots-Tag", "noindex, nofollow")
+  return response
+}
+
 /**
  * Exchanges an OAuth or email verification `code` for a Supabase session.
  * Rejects unverified accounts back to `/login?error=unverified`.
@@ -13,7 +19,7 @@ export async function GET(request: Request) {
   const origin = requestUrl.origin
 
   if (!code) {
-    return NextResponse.redirect(`${origin}/login?error=oauth_error`)
+    return redirectWithNoIndex(`${origin}/login?error=oauth_error`)
   }
 
   try {
@@ -22,17 +28,17 @@ export async function GET(request: Request) {
 
     if (error || !data.user) {
       console.error("Auth callback exchange failed:", error?.message)
-      return NextResponse.redirect(`${origin}/login?error=oauth_error`)
+      return redirectWithNoIndex(`${origin}/login?error=oauth_error`)
     }
 
     if (!data.user.email_confirmed_at) {
       await supabase.auth.signOut()
-      return NextResponse.redirect(`${origin}/login?error=unverified`)
+      return redirectWithNoIndex(`${origin}/login?error=unverified`)
     }
 
-    return NextResponse.redirect(`${origin}${nextPath}`)
+    return redirectWithNoIndex(`${origin}${nextPath}`)
   } catch (error) {
     console.error("Unexpected auth callback error:", error)
-    return NextResponse.redirect(`${origin}/login?error=oauth_error`)
+    return redirectWithNoIndex(`${origin}/login?error=oauth_error`)
   }
 }
