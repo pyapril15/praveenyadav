@@ -50,7 +50,16 @@ export function Footer({
             </div>
           </div>
         </div>
-        <div className="copyright">© 2026 {fullName}. All rights reserved.</div>
+        <div className="footer-bottom">
+          <div className="copyright">© 2026 {fullName}. All rights reserved.</div>
+          <nav className="footer-legal" aria-label="Legal navigation">
+            <Link href="/privacy">Privacy Policy</Link>
+            <span className="footer-legal-sep" aria-hidden="true">
+              ·
+            </span>
+            <Link href="/terms">Terms &amp; Conditions</Link>
+          </nav>
+        </div>
       </div>
     </footer>
   )

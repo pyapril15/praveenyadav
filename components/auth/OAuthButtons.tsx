@@ -1,6 +1,6 @@
 "use client"
 
-import { GitHubIcon, Loader2 } from "@/components/ui/Icons"
+import { Loader2 } from "@/components/ui/Icons"
 import { createClient } from "@/lib/supabase/client"
 import { useState } from "react"
 
@@ -43,15 +43,15 @@ function GoogleMark() {
 }
 
 /**
- * Monochrome OAuth buttons for Google and GitHub. Redirects back through
+ * Monochrome Google OAuth sign-in button. Redirects back through
  * `/auth/callback` so the server exchanges the code and enforces verification.
  */
 export function OAuthButtons({ nextPath, onError, disabled = false }: OAuthButtonsProps) {
-  const [activeProvider, setActiveProvider] = useState<"google" | "github" | null>(null)
+  const [loading, setLoading] = useState(false)
 
-  const handleOAuthSignIn = async (provider: "google" | "github") => {
-    if (disabled || activeProvider) return
-    setActiveProvider(provider)
+  const handleGoogleSignIn = async () => {
+    if (disabled || loading) return
+    setLoading(true)
     onError("")
 
     try {
@@ -61,19 +61,19 @@ export function OAuthButtons({ nextPath, onError, disabled = false }: OAuthButto
       )}`
 
       const { error } = await supabase.auth.signInWithOAuth({
-        provider,
+        provider: "google",
         options: {
           redirectTo: redirectUrl,
         },
       })
 
       if (error) {
-        onError(error.message || "Unable to start OAuth sign-in. Please try again.")
-        setActiveProvider(null)
+        onError(error.message || "Unable to start Google sign-in. Please try again.")
+        setLoading(false)
       }
     } catch {
       onError("Unable to reach authentication service. Please try again.")
-      setActiveProvider(null)
+      setLoading(false)
     }
   }
 
@@ -82,28 +82,15 @@ export function OAuthButtons({ nextPath, onError, disabled = false }: OAuthButto
       <button
         type="button"
         className="btn-oauth"
-        onClick={() => handleOAuthSignIn("google")}
-        disabled={disabled || activeProvider !== null}
+        onClick={handleGoogleSignIn}
+        disabled={disabled || loading}
       >
-        {activeProvider === "google" ? (
+        {loading ? (
           <Loader2 size={17} className="spin" aria-hidden="true" />
         ) : (
           <GoogleMark />
         )}
         <span>Continue with Google</span>
-      </button>
-      <button
-        type="button"
-        className="btn-oauth"
-        onClick={() => handleOAuthSignIn("github")}
-        disabled={disabled || activeProvider !== null}
-      >
-        {activeProvider === "github" ? (
-          <Loader2 size={17} className="spin" aria-hidden="true" />
-        ) : (
-          <GitHubIcon size={17} />
-        )}
-        <span>Continue with GitHub</span>
       </button>
     </div>
   )

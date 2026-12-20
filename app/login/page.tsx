@@ -22,7 +22,7 @@ interface LoginPageProps {
 }
 
 /**
- * Login page supporting email/password and Google/GitHub OAuth.
+ * Login page supporting email/password and Google OAuth.
  * Redirects already-verified users straight to `/account`.
  */
 export default async function LoginPage({ searchParams }: LoginPageProps) {
