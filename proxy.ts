@@ -20,12 +20,20 @@ export async function proxy(request: NextRequest) {
   const isProtectedRoute = PROTECTED_PATH_PREFIXES.some(
     (prefix) => normalizedPath === prefix || normalizedPath.startsWith(`${prefix}/`)
   )
+  const isResetPasswordRoute =
+    normalizedPath === "/reset-password" || normalizedPath.startsWith("/reset-password/")
 
   try {
     const { supabase, response } = createClient(request)
     const {
       data: { user },
     } = await supabase.auth.getUser()
+
+    if (isResetPasswordRoute && (!user || !user.email_confirmed_at)) {
+      const expiredUrl = new URL("/forgot-password", request.url)
+      expiredUrl.searchParams.set("error", "expired")
+      return NextResponse.redirect(expiredUrl)
+    }
 
     if (isProtectedRoute) {
       if (!user) {

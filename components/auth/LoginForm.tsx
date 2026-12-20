@@ -1,7 +1,7 @@
 "use client"
 
 import { OAuthButtons } from "@/components/auth/OAuthButtons"
-import { AlertCircle, CheckCircle2, Loader2 } from "@/components/ui/Icons"
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from "@/components/ui/Icons"
 import { getSafeNextPath } from "@/lib/auth/redirects"
 import { createClient } from "@/lib/supabase/client"
 import Link from "next/link"
@@ -14,22 +14,27 @@ interface LoginFormProps {
   initialMessage?: string
 }
 
+const INVALID_CREDENTIALS_MESSAGE =
+  "Invalid credentials. If you originally signed up with Google, sign in with Google above and set a password in your Account page."
+
 const ERROR_MESSAGES: Record<string, string> = {
   unverified:
     "Please verify your email address before accessing your account. Check your inbox for the verification link.",
   oauth_error:
-    "We couldn't complete sign-in with that provider. Please try again.",
+    "We couldn't complete sign-in with Google. Please try again.",
 }
 
 const INFO_MESSAGES: Record<string, string> = {
   check_email:
     "Check your email to verify your account, then come back here to sign in.",
   signed_out: "You have been signed out.",
+  signed_out_all: "You have been signed out of all devices.",
+  password_reset: "Your password has been updated. You can sign in now.",
 }
 
 /**
- * Email/password and OAuth sign-in form. Blocks unverified email accounts from
- * entering protected routes by checking `email_confirmed_at` immediately after login.
+ * Email/password and Google OAuth sign-in form. Blocks unverified email accounts
+ * and gives clear guidance if a Google-only user attempts email/password login.
  */
 export function LoginForm({
   nextParam,
@@ -41,6 +46,7 @@ export function LoginForm({
 
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState(
     initialError ? ERROR_MESSAGES[initialError] || "Sign-in failed. Please try again." : ""
@@ -71,10 +77,11 @@ export function LoginForm({
       })
 
       if (error) {
+        const lowerMessage = error.message.toLowerCase()
         setErrorMessage(
-          error.message.toLowerCase().includes("email not confirmed")
+          lowerMessage.includes("email not confirmed")
             ? ERROR_MESSAGES.unverified
-            : error.message || "Invalid email or password."
+            : INVALID_CREDENTIALS_MESSAGE
         )
         setLoading(false)
         return
@@ -154,21 +161,37 @@ export function LoginForm({
         </div>
 
         <div className="form-field">
-          <label htmlFor="login-password">Password</label>
-          <input
-            type="password"
-            id="login-password"
-            name="password"
-            value={password}
-            onChange={(event) => {
-              setPassword(event.target.value)
-              if (errorMessage) setErrorMessage("")
-            }}
-            placeholder="Enter your password"
-            autoComplete="current-password"
-            disabled={loading}
-            required
-          />
+          <div className="form-label-row">
+            <label htmlFor="login-password">Password</label>
+            <Link href="/forgot-password" className="auth-inline-link">
+              Forgot password?
+            </Link>
+          </div>
+          <div className="password-field">
+            <input
+              type={showPassword ? "text" : "password"}
+              id="login-password"
+              name="password"
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value)
+                if (errorMessage) setErrorMessage("")
+              }}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              disabled={loading}
+              required
+            />
+            <button
+              type="button"
+              className="password-toggle"
+              onClick={() => setShowPassword((visible) => !visible)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              disabled={loading}
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
         </div>
 
         <button type="submit" className="btn-submit" disabled={loading}>

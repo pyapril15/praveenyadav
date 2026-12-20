@@ -1,3 +1,4 @@
+import { GoogleOneTap } from "@/components/google-one-tap"
 import { Footer } from "@/components/layout/Footer"
 import { Navbar } from "@/components/layout/Navbar"
 import { ContactSection } from "@/components/sections/ContactSection"
@@ -53,6 +54,7 @@ export default async function HomePage() {
         githubUrl={profile.github_url}
         currentUser={currentUser}
       />
+      {!currentUser && <GoogleOneTap />}
       <main>
         <HeroSection profile={profile} />
         <FeaturedWorkSection projects={projects} />

@@ -1,4 +1,5 @@
 import { getSafeNextPath } from "@/lib/auth/redirects"
+import { sendWelcomeEmailOnce } from "@/lib/email"
 import { createClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
@@ -9,8 +10,9 @@ function redirectWithNoIndex(url: string) {
 }
 
 /**
- * Exchanges an OAuth or email verification `code` for a Supabase session.
- * Rejects unverified accounts back to `/login?error=unverified`.
+ * Exchanges an OAuth or email verification/recovery `code` for a Supabase session.
+ * Rejects unverified accounts to `/login?error=unverified` and triggers the
+ * idempotent `welcome-user` Resend template on first verified sign-in.
  */
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url)
@@ -34,6 +36,10 @@ export async function GET(request: Request) {
     if (!data.user.email_confirmed_at) {
       await supabase.auth.signOut()
       return redirectWithNoIndex(`${origin}/login?error=unverified`)
+    }
+
+    if (nextPath !== "/reset-password") {
+      await sendWelcomeEmailOnce(data.user)
     }
 
     return redirectWithNoIndex(`${origin}${nextPath}`)

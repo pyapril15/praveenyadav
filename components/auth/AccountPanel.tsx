@@ -5,6 +5,9 @@ import {
   BadgeCheck,
   CheckCircle2,
   ExternalLink,
+  Eye,
+  EyeOff,
+  KeyRound,
   Loader2,
   LogOut,
   ShieldCheck,
@@ -20,37 +23,54 @@ interface AccountPanelProps {
   profile: UserProfile
 }
 
+interface BannerState {
+  type: "success" | "error"
+  message: string
+}
+
 /**
- * Verified client account panel allowing users to view their RBAC profile,
- * update only their `full_name`, sign out, or open the Admin CMS when `role === "admin"`.
+ * Verified client account panel organized into Profile Details, Password &
+ * Security (allowing Google users to add an email/password login), and Active
+ * Session controls (single-device and global sign-out).
  */
 export function AccountPanel({ profile }: AccountPanelProps) {
   const router = useRouter()
+
+  // Profile state
   const [fullName, setFullName] = useState(profile.full_name ?? "")
-  const [saving, setSaving] = useState(false)
-  const [signingOut, setSigningOut] = useState(false)
+  const [savingProfile, setSavingProfile] = useState(false)
   const [avatarError, setAvatarError] = useState(false)
-  const [status, setStatus] = useState<{
-    type: "success" | "error"
-    message: string
-  } | null>(null)
+  const [profileStatus, setProfileStatus] = useState<BannerState | null>(null)
+
+  // Password state
+  const [newPassword, setNewPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [showNewPassword, setShowNewPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [savingPassword, setSavingPassword] = useState(false)
+  const [passwordStatus, setPasswordStatus] = useState<BannerState | null>(null)
+
+  // Session state
+  const [signOutScope, setSignOutScope] = useState<"local" | "global" | null>(null)
+  const [sessionStatus, setSessionStatus] = useState<BannerState | null>(null)
 
   const displayName = fullName.trim() || profile.full_name || profile.email
-  const providerLabel = (profile.provider || "email").toUpperCase()
-  const roleLabel = profile.role.toUpperCase()
+  const isGoogleProvider = profile.provider?.toLowerCase() === "google"
+  const providerLabel = isGoogleProvider ? "GOOGLE" : "EMAIL"
+  const roleLabel = profile.role.toLowerCase() === "admin" ? "ADMIN" : "USER"
 
   const handleProfileSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (saving) return
+    if (savingProfile) return
 
     const trimmedName = fullName.trim()
     if (!trimmedName) {
-      setStatus({ type: "error", message: "Full name cannot be empty." })
+      setProfileStatus({ type: "error", message: "Full name cannot be empty." })
       return
     }
 
-    setSaving(true)
-    setStatus(null)
+    setSavingProfile(true)
+    setProfileStatus(null)
 
     try {
       const supabase = createClient()
@@ -61,45 +81,122 @@ export function AccountPanel({ profile }: AccountPanelProps) {
         .eq("id", profile.id)
 
       if (error) {
-        setStatus({
+        setProfileStatus({
           type: "error",
           message: "Unable to update your name right now. Please try again.",
         })
         return
       }
 
-      setStatus({ type: "success", message: "Profile updated." })
+      setProfileStatus({ type: "success", message: "Profile updated." })
       router.refresh()
     } catch {
-      setStatus({
+      setProfileStatus({
         type: "error",
         message: "Unable to update your name right now. Please try again.",
       })
     } finally {
-      setSaving(false)
+      setSavingProfile(false)
     }
   }
 
-  const handleSignOut = async () => {
-    if (signingOut) return
-    setSigningOut(true)
+  const handlePasswordUpdate = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (savingPassword) return
+
+    if (newPassword.length < 8) {
+      setPasswordStatus({
+        type: "error",
+        message: "Password must be at least 8 characters long.",
+      })
+      return
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPasswordStatus({ type: "error", message: "Passwords do not match." })
+      return
+    }
+
+    setSavingPassword(true)
+    setPasswordStatus(null)
 
     try {
       const supabase = createClient()
-      await supabase.auth.signOut()
-      router.push("/login?message=signed_out")
+      const { error } = await supabase.auth.updateUser({ password: newPassword })
+
+      if (error) {
+        setPasswordStatus({
+          type: "error",
+          message: error.message || "Unable to update your password. Please try again.",
+        })
+        return
+      }
+
+      setNewPassword("")
+      setConfirmPassword("")
+      setShowNewPassword(false)
+      setShowConfirmPassword(false)
+
+      // Trigger Resend `auth-security-alert` template without blocking the UI.
+      void fetch("/api/auth/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          event: isGoogleProvider ? "password_set" : "password_updated",
+        }),
+      }).catch(() => undefined)
+
+      setPasswordStatus({
+        type: "success",
+        message: isGoogleProvider
+          ? "Password saved! You can now sign in with email and password too."
+          : "Password updated successfully.",
+      })
+    } catch {
+      setPasswordStatus({
+        type: "error",
+        message: "Unable to update your password right now. Please try again.",
+      })
+    } finally {
+      setSavingPassword(false)
+    }
+  }
+
+  const handleSignOut = async (scope: "local" | "global") => {
+    if (signOutScope) return
+    setSignOutScope(scope)
+    setSessionStatus(null)
+
+    try {
+      const supabase = createClient()
+      const { error } = await supabase.auth.signOut({ scope })
+      if (error) {
+        setSessionStatus({
+          type: "error",
+          message: "Unable to sign out right now. Please try again.",
+        })
+        setSignOutScope(null)
+        return
+      }
+
+      router.push(
+        scope === "global"
+          ? "/login?message=signed_out_all"
+          : "/login?message=signed_out"
+      )
       router.refresh()
     } catch {
-      setStatus({
+      setSessionStatus({
         type: "error",
         message: "Unable to sign out right now. Please try again.",
       })
-      setSigningOut(false)
+      setSignOutScope(null)
     }
   }
 
   return (
     <div className="account-card">
+      {/* Section 1: Profile Details */}
       <div className="account-header">
         <div className="account-identity">
           <div className="account-avatar">
@@ -139,91 +236,254 @@ export function AccountPanel({ profile }: AccountPanelProps) {
         </div>
       </div>
 
-      <form className="account-form" onSubmit={handleProfileSave}>
-        <div className="form-field">
-          <label htmlFor="account-full-name">Full Name</label>
-          <input
-            type="text"
-            id="account-full-name"
-            name="full_name"
-            value={fullName}
-            onChange={(event) => {
-              setFullName(event.target.value)
-              if (status) setStatus(null)
-            }}
-            placeholder="Your full name"
-            autoComplete="name"
-            disabled={saving}
-            required
-          />
-        </div>
-
-        <div className="form-field">
-          <label htmlFor="account-email-readonly">Email Address</label>
-          <input
-            type="email"
-            id="account-email-readonly"
-            value={profile.email}
-            readOnly
-            disabled
-          />
-        </div>
-
-        {status && (
-          <div
-            className={`auth-banner ${
-              status.type === "error" ? "auth-banner--error" : "auth-banner--info"
-            }`}
-            role={status.type === "error" ? "alert" : "status"}
-          >
-            {status.type === "error" ? (
-              <AlertCircle size={16} aria-hidden="true" />
-            ) : (
-              <CheckCircle2 size={16} aria-hidden="true" />
-            )}
-            <span>{status.message}</span>
-          </div>
-        )}
-
-        <div className="account-actions">
-          <button type="submit" className="btn-primary" disabled={saving}>
-            {saving ? (
-              <span className="btn-inline">
-                <Loader2 size={16} className="spin" aria-hidden="true" />
-                <span>Saving...</span>
-              </span>
-            ) : (
-              "Save Changes"
-            )}
-          </button>
-
-          {profile.role === "admin" && (
+      <section className="account-section-block" aria-labelledby="profile-details-heading">
+        <div className="account-section-head">
+          <h2 id="profile-details-heading" className="account-section-title">
+            Profile Details
+          </h2>
+          {profile.role.toLowerCase() === "admin" && (
             <a
               href={siteConfig.subdomains.admin}
-              className="btn-secondary"
+              className="auth-inline-link account-admin-link"
               target="_blank"
               rel="noopener noreferrer"
             >
               <span>Open Admin CMS</span>
-              <ExternalLink size={15} aria-hidden="true" />
+              <ExternalLink size={13} aria-hidden="true" />
             </a>
           )}
+        </div>
 
+        <form className="account-form" onSubmit={handleProfileSave}>
+          <div className="form-field">
+            <label htmlFor="account-full-name">Full Name</label>
+            <input
+              type="text"
+              id="account-full-name"
+              name="full_name"
+              value={fullName}
+              onChange={(event) => {
+                setFullName(event.target.value)
+                if (profileStatus) setProfileStatus(null)
+              }}
+              placeholder="Your full name"
+              autoComplete="name"
+              disabled={savingProfile}
+              required
+            />
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="account-email-readonly">Email Address</label>
+            <input
+              type="email"
+              id="account-email-readonly"
+              value={profile.email}
+              readOnly
+              disabled
+            />
+          </div>
+
+          {profileStatus && (
+            <div
+              className={`auth-banner ${
+                profileStatus.type === "error"
+                  ? "auth-banner--error"
+                  : "auth-banner--info"
+              }`}
+              role={profileStatus.type === "error" ? "alert" : "status"}
+            >
+              {profileStatus.type === "error" ? (
+                <AlertCircle size={16} aria-hidden="true" />
+              ) : (
+                <CheckCircle2 size={16} aria-hidden="true" />
+              )}
+              <span>{profileStatus.message}</span>
+            </div>
+          )}
+
+          <div className="account-actions">
+            <button type="submit" className="btn-primary" disabled={savingProfile}>
+              {savingProfile ? (
+                <span className="btn-inline">
+                  <Loader2 size={16} className="spin" aria-hidden="true" />
+                  <span>Saving...</span>
+                </span>
+              ) : (
+                "Save Profile"
+              )}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* Section 2: Password & Security */}
+      <section className="account-section-block" aria-labelledby="password-security-heading">
+        <div className="account-section-head">
+          <h2 id="password-security-heading" className="account-section-title">
+            <KeyRound size={16} aria-hidden="true" />
+            <span>Password &amp; Security</span>
+          </h2>
+        </div>
+        <p className="account-section-desc">
+          Set a password so you can also sign in with email &amp; password.
+        </p>
+
+        <form className="account-form" onSubmit={handlePasswordUpdate}>
+          <div className="form-row">
+            <div className="form-field">
+              <label htmlFor="account-new-password">New Password</label>
+              <div className="password-field">
+                <input
+                  type={showNewPassword ? "text" : "password"}
+                  id="account-new-password"
+                  name="new_password"
+                  value={newPassword}
+                  onChange={(event) => {
+                    setNewPassword(event.target.value)
+                    if (passwordStatus) setPasswordStatus(null)
+                  }}
+                  placeholder="Minimum 8 characters"
+                  autoComplete="new-password"
+                  minLength={8}
+                  disabled={savingPassword}
+                  required
+                />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  onClick={() => setShowNewPassword((visible) => !visible)}
+                  aria-label={showNewPassword ? "Hide new password" : "Show new password"}
+                  disabled={savingPassword}
+                >
+                  {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            <div className="form-field">
+              <label htmlFor="account-confirm-password">Confirm Password</label>
+              <div className="password-field">
+                <input
+                  type={showConfirmPassword ? "text" : "password"}
+                  id="account-confirm-password"
+                  name="confirm_password"
+                  value={confirmPassword}
+                  onChange={(event) => {
+                    setConfirmPassword(event.target.value)
+                    if (passwordStatus) setPasswordStatus(null)
+                  }}
+                  placeholder="Re-enter password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  disabled={savingPassword}
+                  required
+                />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  onClick={() => setShowConfirmPassword((visible) => !visible)}
+                  aria-label={
+                    showConfirmPassword ? "Hide confirm password" : "Show confirm password"
+                  }
+                  disabled={savingPassword}
+                >
+                  {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {passwordStatus && (
+            <div
+              className={`auth-banner ${
+                passwordStatus.type === "error"
+                  ? "auth-banner--error"
+                  : "auth-banner--info"
+              }`}
+              role={passwordStatus.type === "error" ? "alert" : "status"}
+            >
+              {passwordStatus.type === "error" ? (
+                <AlertCircle size={16} aria-hidden="true" />
+              ) : (
+                <CheckCircle2 size={16} aria-hidden="true" />
+              )}
+              <span>{passwordStatus.message}</span>
+            </div>
+          )}
+
+          <div className="account-actions">
+            <button type="submit" className="btn-primary" disabled={savingPassword}>
+              {savingPassword ? (
+                <span className="btn-inline">
+                  <Loader2 size={16} className="spin" aria-hidden="true" />
+                  <span>Updating...</span>
+                </span>
+              ) : isGoogleProvider ? (
+                "Set Password"
+              ) : (
+                "Update Password"
+              )}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* Section 3: Active Session & Sign Out */}
+      <section
+        className="account-section-block account-section-block--last"
+        aria-labelledby="session-heading"
+      >
+        <div className="account-section-head">
+          <h2 id="session-heading" className="account-section-title">
+            Active Session &amp; Sign Out
+          </h2>
+        </div>
+        <p className="account-section-desc">
+          Sign out on this browser or revoke sessions across all signed-in devices.
+        </p>
+
+        {sessionStatus && (
+          <div className="auth-banner auth-banner--error" role="alert">
+            <AlertCircle size={16} aria-hidden="true" />
+            <span>{sessionStatus.message}</span>
+          </div>
+        )}
+
+        <div className="account-actions">
           <button
             type="button"
-            className="btn-secondary account-signout"
-            onClick={handleSignOut}
-            disabled={signingOut}
+            className="btn-secondary"
+            onClick={() => handleSignOut("local")}
+            disabled={signOutScope !== null}
           >
-            {signingOut ? (
+            {signOutScope === "local" ? (
               <Loader2 size={15} className="spin" aria-hidden="true" />
             ) : (
               <LogOut size={15} aria-hidden="true" />
             )}
-            <span>{signingOut ? "Signing out..." : "Sign Out"}</span>
+            <span>{signOutScope === "local" ? "Signing out..." : "Sign Out"}</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => handleSignOut("global")}
+            disabled={signOutScope !== null}
+          >
+            {signOutScope === "global" ? (
+              <Loader2 size={15} className="spin" aria-hidden="true" />
+            ) : (
+              <LogOut size={15} aria-hidden="true" />
+            )}
+            <span>
+              {signOutScope === "global"
+                ? "Signing out all..."
+                : "Sign out of all devices"}
+            </span>
           </button>
         </div>
-      </form>
+      </section>
     </div>
   )
 }
